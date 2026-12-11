@@ -94,3 +94,8 @@ hegota-devnet-0 runs leanVM `bindings-v0.23.0-beta.3`, whose leanSPHINCS has 36-
 signatures. A claim's key is `keccak256(publicKey)`, the proof is `publicKey ‖ signature`, and the signature signs
 `msg ‖ 0x00000000`. The current EIP text uses a 32-byte public key as the key. Only `scripts/lib/leansphincs.ts`
 knows this format; the contracts store the 32-byte claim key either way.
+
+## License
+
+MIT ([LICENSE](LICENSE)), except `solc/hegota.patch`: it modifies the Solidity compiler, so it is GPL-3.0 like
+Solidity. `contracts/vendor/Permit2.json` holds Uniswap's Permit2 (MIT) unchanged.

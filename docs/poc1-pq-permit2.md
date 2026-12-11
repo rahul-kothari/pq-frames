@@ -6,27 +6,36 @@ Permit2 unchanged ([`contracts/vendor/Permit2.json`](../contracts/vendor/Permit2
 
 ## The story
 
-The user holds a smart account, `PQAccount`, whose owner key is leanSPHINCS. They want three things done at once:
+The user holds a smart account, `PQAccount`, whose owner key is leanSPHINCS. They want to:
 
 - send 100 token A to Bob,
 - send 250 token B to Bob,
 - send 0.01 ETH to Charles.
+- have Alice pay gas and actually broadcast the tx
 
-They sign two messages off-chain and hand them to Alice:
+So they sign two messages off-chain and hand them to Alice:
 
 - a **Permit2 batch permit** for the two tokens. Permit2 moves tokens only.
-- an **ETH transfer** for the ETH. Only the account's own code can send its ETH, so `PQAccount` has `transferEth`.
+- an **ETH transfer** for the ETH.
 
-Alice sends one frame transaction that does all three transfers and pays the gas. Alice owns a `PQAccount` too.
+Alice, who also has a `PQAccount`, sends the transaction.
+
+**Note: Only 3 ways to send the user's ETH:**
+* Have the user be the tx.sender: a SENDER frame then carries the user's ETH as its value. Alice can still pay the gas.
+* Create a `transferEth` function in the wallet (this POC).
+* Permit2 but use WETH. Charles then gets WETH, not ETH.
+
+Even before frames, a relayer couldn't move an EOA's ETH. A smart wallet's ETH could move only through the wallet's
+own code (for example Safe's `execTransaction`), which is the second way.
 
 All three signatures (two from the user, one from Alice) are leanSPHINCS. None of them ever reaches contract code. The
 protocol checks each PROOF frame with the verifier at `0x…81a3` before any other frame runs. If a proof is invalid,
 the transaction is invalid and never gets into a block. Later frames only ask "was this claim proven?" with
 `HASCLAIM`, a 3-gas lookup.
 
-## Once, before: the user approves Permit2
+## User approves Permit2 once, in their own transaction (not Alice's)
 
-As with Permit2 today, the user approves it once per token. This is the user's own transaction, and they pay for it.
+Once per token, as with Permit2 today. The user pays the gas for this one.
 
 ```
 sender = user's PQAccount
@@ -42,7 +51,7 @@ frame 2  SENDER  → token A   approve(Permit2, max)     ┐ atomic batch
 frame 3  SENDER  → token B   approve(Permit2, max)     ┘
 ```
 
-## The transaction, frame by frame
+## The transaction that Alice Sends, frame by frame
 
 ```
 sender = Alice's PQAccount
@@ -82,14 +91,15 @@ frame 5  SENDER  → user's PQAccount                   (msg.sender = Alice's PQ
 
 Frames 4 and 5 form an atomic batch: if either fails, both revert.
 
-### How Permit2 accepts a post-quantum signature, unchanged
+### Permit2 accepts a post-quantum signature, unchanged. But wallet needs an `isValidSignature`
 
 Permit2 checks a signature in one of two ways. If the owner has no code, it runs `ecrecover`, which cannot work for a
 leanSPHINCS key. If the owner has code, it calls ERC-1271 `isValidSignature(hash, signature)` and accepts
 `0x1626ba7e`. `PQAccount` answers with `HASCLAIM`: "does this transaction prove that my owner signed `hash`?" The
 signature bytes Permit2 passes are empty, because the signature is already in frame 0.
 
-So Permit2 needs no change, and the wallet does the work. The bytecode here is the mainnet deployment's.
+**So Permit2 needs no change, but the wallet must implement ERC-1271 `isValidSignature`, as most smart wallets already
+do (Safe, most ERC-4337 accounts). Only its body changes: it answers with `HASCLAIM`.**
 
 ### What cannot go wrong
 
@@ -104,31 +114,17 @@ Each case was run on a local node from the devnet's client image.
 | Alice leaves out the ETH proof | Frame 5 fails, and the batch undoes frame 4's token transfers |
 | Alice sends the same permit and transfer again | Frame 4 fails: Permit2's nonce is used. Frame 5 is skipped |
 
-In the last four cases the transaction is still included, and Alice pays for it (about 1.16M gas).
-
-### Why Alice signs last
-
-The signature hash covers every frame, but for a PROOF frame it keeps only the claim and the proof's length, never
-the proof bytes. So Alice builds the whole transaction with an empty 5,682-byte proof in frame 2, signs the signature
-hash, and drops her proof in. The signature hash does not change. The transaction hash, which also commits to the
-proofs, does.
-
-### What it costs
-
-| Transaction | Gas used | The proofs' share | State gas |
-|---|---|---|---|
-| The user's Permit2 approval (once) | 593,376 | 1 proof: 367,744 | 195,840 (two allowances) |
-| Alice's transaction | 1,749,904 | 3 proofs: 1,103,232 (63%) | 575,280 (Bob's two balances, the Permit2 nonce word, Charles's account, the ETH nonce) |
-
-hegota-devnet-0 prices every frame byte at 64 gas at least (the calldata floor), and a leanSPHINCS PROOF frame is 5,746
-bytes. With three of them, the floor exceeds the gas the frames execute, so Alice pays the floor plus state gas. New
-state costs 1,530 gas per byte. Alice's account escrows `max_gas × fee` when it approves payment, and gets back what
-is unused.
+In the last four cases the transaction is still included, but its transfer frames fail and nothing moves. Its sender
+still pays: Mallory in the copy case, Alice in the others. That is about 1.2M gas, or 0.8M when a proof is left out.
 
 ## Lessons for app and wallet developers
 
-- **Permit2 works unchanged.** A post-quantum smart account only needs `isValidSignature` that answers with
-  `HASCLAIM`. Any app that already accepts ERC-1271 signatures gets the same benefit.
+- **Wallets must implement ERC-1271 `isValidSignature`, answering with `HASCLAIM`.** Permit2 calls it whenever the
+  owner has code, and `ecrecover` cannot check a post-quantum signature. With it, Permit2 works unchanged, and so does
+  any app that already accepts ERC-1271 signatures.
+- **Wallets need their own function, such as `transferEth`, to let someone else send their ETH.** Permit2 moves
+  ERC-20s only. When another account is `tx.sender`, the wallet's ETH can leave only through the wallet's own code.
+  Without such a function, the user must be `tx.sender`, or use WETH.
 - **`isValidSignature` is true only inside the transaction that carries the proof.** `HASCLAIM` and the other frame
   instructions halt outside a frame transaction (EIP-8141, "Introspection"). So `eth_call` cannot check a
   post-quantum account's signature: it halts and does not return "invalid". An app that checks signatures off-chain,

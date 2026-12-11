@@ -3,6 +3,7 @@
  "note": "Uniswap's Permit2, unchanged: the creation bytecode of the mainnet deployment. Its runtime code matches mainnet's eth_getCode, apart from two immutables set in the constructor (chain id, domain separator).",
  "mainnet": "0x000000000022D473030F116dDEE9F6B43aC78BA3",
  "source": "https://github.com/Uniswap/permit2",
+ "license": "MIT",
  "verified": "https://eth.blockscout.com/address/0x000000000022D473030F116dDEE9F6B43aC78BA3?tab=contract",
  "compiler": {
   "version": "v0.8.17+commit.8df45f5f",
