@@ -72,9 +72,11 @@ async function main() {
   const net = await connect();
   const { client, funder } = net;
   const block = await client.getBlock();
-  const baseFee = block.baseFeePerGas ?? 0n;
+  // Read the base fee and the time from the latest block when they are needed. On a fresh local chain, the latest
+  // block at start is the genesis block, whose timestamp can be months old.
+  const latest = () => client.getBlock();
   console.log('POC 1: Permit2 with a post-quantum account. The user signs; Alice sends and pays.');
-  console.log(`network ${net.name} (chain id ${net.chainId}), block ${block.number}, base fee ${baseFee} wei`);
+  console.log(`network ${net.name} (chain id ${net.chainId}), block ${block.number}, base fee ${block.baseFeePerGas} wei`);
 
   step(1, 'Compile and generate keys');
   const artifacts = compile();
@@ -150,7 +152,7 @@ async function main() {
     maxPriorityFee: PRIORITY_FEE,
     blobHashes: [],
   };
-  const approval = signAsSender(approveTx, user, 0, baseFee);
+  const approval = signAsSender(approveTx, user, 0, (await latest()).baseFeePerGas ?? 0n);
   printFrames(approveTx, names, [
     `claim (user, signature hash) + ${PROOF_BYTES}-byte proof`,
     'verify()  → HASCLAIM, APPROVE(execution and payment)',
@@ -160,7 +162,7 @@ async function main() {
   await send(client, approval.raw, approval.hash);
 
   step(4, 'The user signs two messages (off-chain, no transaction)');
-  const deadline = block.timestamp + 3600n;
+  const deadline = (await latest()).timestamp + 3600n;
   const permit = {
     permitted: [
       { token: tokenA, amount: TOKEN_A_TO_BOB },
@@ -265,7 +267,7 @@ async function main() {
     maxPriorityFee: PRIORITY_FEE,
     blobHashes: [],
   };
-  const pocTx = signAsSender(tx, alice, 2, baseFee);
+  const pocTx = signAsSender(tx, alice, 2, (await latest()).baseFeePerGas ?? 0n);
   printFrames(tx, names, [
     `claim (user, permit digest) + ${PROOF_BYTES}-byte proof`,
     `claim (user, ETH transfer digest) + ${PROOF_BYTES}-byte proof`,
