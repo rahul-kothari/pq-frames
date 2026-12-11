@@ -1,5 +1,8 @@
 # POC 1: Permit2 with a post-quantum account
 
+**Frame-by-frame page:** [`docs/poc1-pq-permit2.html`](poc1-pq-permit2.html). Download it and open it in a browser:
+both transactions' frames, then the transaction, receipt and trace JSON from one run, lined up per frame.
+
 **Script:** [`scripts/poc1_pq_permit2.ts`](../scripts/poc1_pq_permit2.ts) ·
 **Contracts:** [`contracts/PQAccount.sol`](../contracts/PQAccount.sol),
 Permit2 unchanged ([`contracts/vendor/Permit2.json`](../contracts/vendor/Permit2.json))

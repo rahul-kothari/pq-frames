@@ -83,7 +83,7 @@ endpoint.
 | `contracts/TestToken.sol` | a minimal ERC-20 |
 | `scripts/lib/frametx.ts` | frame transaction encoding, signature hash, transaction hash, max gas |
 | `scripts/lib/leansphincs.ts` | keys, signatures and PROOF frames for leanSPHINCS |
-| `scripts/pocN_*.ts`, `docs/pocN-*.md` | one script and one walk-through per POC |
+| `scripts/pocN_*.ts`, `docs/pocN-*.md`, `docs/pocN-*.html` | per POC: the script, a walk-through, and a frame-by-frame page from one run |
 | `solc/` | `hegota.patch` for the solc fork, and its build script |
 | `tools/leansphincs/` | the signer, a thin CLI over leanVM's `lean_sphincs` crate at the commit ethrex links |
 | `test/` | encoding and signer tests |

@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQ Permit2 frame tx</title>
+<meta name="claude:search" content="An explainer of one EIP-8141 frame transaction: a post-quantum account's Permit2 permit and ETH transfer, sent and paid for by another account. Tables list each transaction's frames with their mode, target and flags in plain words, then a frame-by-frame grid lines up the transaction, receipt and call trace JSON, with the raw replies below.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical explainer for app and wallet developers, same family as "Debugging a failed frame tx"
+   IDEA a bug-report style sheet: the transactions as tables, then the node's JSON lined up per frame
+   PICTURE the frame-by-frame grid lining up the transaction, receipt and trace
+   COLOUR ice ground, deep ink, one hot pink for the fields that matter; night is ink ground with ice text
+   TYPE Space Grotesk 500 for titles, Inter for text, JetBrains Mono for code and JSON
+   LAYOUT one column of text and tables; the grid runs wider and scrolls sideways */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--muted:light-dark(#35606f,#9cc6d3);--panel:light-dark(#ffffff,#0a2f3e);--code:light-dark(#f3fafc,#041821);--line:light-dark(#b4d8e4,#1c4a5b);--pink:light-dark(#c4004f,#ff6fa3)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;letter-spacing:-.02em;line-height:1.05;margin:0 0 12px;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,46px)}
+h2{font-size:clamp(24px,3vw,30px)}
+p{margin:0 0 8px;max-width:75ch}
+code{font:13px/1.4 "JetBrains Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+.src{font-size:14px;color:var(--muted);max-width:none}
+table{border-collapse:collapse;width:100%;background:var(--panel);border:1px solid var(--line);font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-top:1px solid var(--line)}
+thead th{border-top:0;font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+.frames td:first-child{width:4.5em}
+pre{margin:0;font:13px/1.45 "JetBrains Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+pre .hl{color:var(--pink);font-weight:600}
+.grid{min-width:1080px}
+.grid td{width:27%}
+.grid td.en{width:19%;font-size:15px}
+.grid td pre{background:var(--code);padding:8px 10px}
+.grid td pre+pre{margin-top:8px}
+.none{color:var(--muted);font-size:14px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-top:10px}
+summary{cursor:pointer;padding:10px 12px;min-height:44px}
+details pre{padding:10px 12px;max-height:560px;overflow:auto;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 6px}}
+
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>PQ Permit2 frame tx</h1>
+  <p>The user's account signs with leanSPHINCS, a post-quantum scheme. The user signs two messages: a Permit2 permit for 100 A and 250 B to Bob, and an ETH transfer of 0.01 ETH to Charles. Alice sends one frame transaction that carries both signatures and pays the gas.</p>
+ </div>
+</header>
+
+<section class="band">
+ <div class="wrap">
+  <h2>Before this tx: the user approves Permit2</h2>
+  <div class="scroll"><table class="frames">
+   <thead><tr><th>Frame</th><th>Mode</th><th>Target</th><th>What it does</th></tr></thead>
+   <tbody><tr><td>0</td><td>PROOF</td><td>LEANSPHINCS_VERIFIER</td><td>claim: the user signed this tx (sig hash <code>0x9588ac02b7bd50d1… (32 bytes)</code>)</td></tr><tr><td>1</td><td>VERIFY</td><td>user's PQAccount</td><td><code>verify()</code>: <code>HASCLAIM</code>, then <code>APPROVE(3)</code>. The user sends and pays</td></tr><tr><td>2</td><td>SENDER</td><td>token A</td><td><code>approve(Permit2, max)</code>, atomic batch with frame 3</td></tr><tr><td>3</td><td>SENDER</td><td>token B</td><td><code>approve(Permit2, max)</code></td></tr></tbody>
+  </table></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>The transaction Alice sends</h2>
+  <div class="scroll"><table class="frames">
+   <thead><tr><th>Frame</th><th>Mode</th><th>Target</th><th>Flags</th></tr></thead>
+   <tbody><tr><td>0</td><td>PROOF</td><td>LEANSPHINCS_VERIFIER</td><td><code>0x0</code>: none. Proof frames take no flags</td></tr><tr><td>1</td><td>PROOF</td><td>LEANSPHINCS_VERIFIER</td><td><code>0x0</code>: none. Proof frames take no flags</td></tr><tr><td>2</td><td>PROOF</td><td>LEANSPHINCS_VERIFIER</td><td><code>0x0</code>: none. Proof frames take no flags</td></tr><tr><td>3</td><td>VERIFY</td><td>Alice's PQAccount</td><td><code>0x3</code>: may approve execution and payment. Alice's account sends the transaction and pays for it</td></tr><tr><td>4</td><td>SENDER</td><td>Permit2</td><td><code>0x4</code>: atomic batch. This frame and the next succeed together or revert together</td></tr><tr><td>5</td><td>SENDER</td><td>user's PQAccount</td><td><code>0x0</code>: none. It is in frame 4's atomic batch</td></tr></tbody>
+  </table></div>
+ </div>
+</section>
+
+<section class="band">
+ <h2 class="wrap">Frame by frame: tx × receipt × trace</h2>
+ <div class="scroll">
+  <table class="grid">
+   <thead><tr><th>Frame</th><th><code>eth_getTransactionByHash.tx.frames[i]</code></th><th><code>eth_getTransactionReceipt.frameReceipts[i]</code></th><th><code>debug_traceTransaction.calls</code></th></tr></thead>
+   <tbody><tr><td class="en"><b>Frame 0</b><br>PROOF frame. The user's leanSPHINCS signature over the Permit2 permit. The protocol checks it with the verifier before any frame runs.</td><td><pre>{
+<span class="hl">  &quot;mode&quot;: &quot;0x3&quot;,</span>
+<span class="hl">  &quot;flags&quot;: &quot;0x0&quot;,</span>
+<span class="hl">  &quot;target&quot;: &quot;0x00000000000000000000000000000000000081a3&quot;,</span>
+  &quot;executionGas&quot;: &quot;0x5334&quot;,
+  &quot;stateGas&quot;: &quot;0x0&quot;,
+  &quot;value&quot;: &quot;0x0&quot;,
+  &quot;data&quot;: &quot;0x2c2c0e9315adae3f1ebbeec637ab5ce245d6ced616d15f7a60f32b983e8602be5a2b118985c2e10bd384a703d727de08cfe2aa877553c4b0851b8800e964e346… (5,746 bytes)&quot;
+}</pre></td><td><pre>{
+  &quot;status&quot;: &quot;0x1&quot;,
+  &quot;gasUsed&quot;: &quot;0x5334&quot;,
+  &quot;executionGasUsed&quot;: &quot;0x5334&quot;,
+  &quot;stateGasUsed&quot;: &quot;0x0&quot;,
+  &quot;logs&quot;: []
+}</pre></td><td><p class="none">No entry. The trace has no frames, only calls made inside them.</p></td></tr><tr><td class="en"><b>Frame 1</b><br>PROOF frame. The user's signature over the ETH transfer.</td><td><pre>{
+<span class="hl">  &quot;mode&quot;: &quot;0x3&quot;,</span>
+<span class="hl">  &quot;flags&quot;: &quot;0x0&quot;,</span>
+<span class="hl">  &quot;target&quot;: &quot;0x00000000000000000000000000000000000081a3&quot;,</span>
+  &quot;executionGas&quot;: &quot;0x5334&quot;,
+  &quot;stateGas&quot;: &quot;0x0&quot;,
+  &quot;value&quot;: &quot;0x0&quot;,
+  &quot;data&quot;: &quot;0x2c2c0e9315adae3f1ebbeec637ab5ce245d6ced616d15f7a60f32b983e8602be249d55976054aaf3a72e82c2fd844284274919e3349f1c2f68e91ce07c654ed3… (5,746 bytes)&quot;
+}</pre></td><td><pre>{
+  &quot;status&quot;: &quot;0x1&quot;,
+  &quot;gasUsed&quot;: &quot;0x5334&quot;,
+  &quot;executionGasUsed&quot;: &quot;0x5334&quot;,
+  &quot;stateGasUsed&quot;: &quot;0x0&quot;,
+  &quot;logs&quot;: []
+}</pre></td><td><p class="none">No entry. The trace has no frames, only calls made inside them.</p></td></tr><tr><td class="en"><b>Frame 2</b><br>PROOF frame. Alice's signature over this transaction (<code>msg</code> 0x00…00 means its signature hash).</td><td><pre>{
+<span class="hl">  &quot;mode&quot;: &quot;0x3&quot;,</span>
+<span class="hl">  &quot;flags&quot;: &quot;0x0&quot;,</span>
+<span class="hl">  &quot;target&quot;: &quot;0x00000000000000000000000000000000000081a3&quot;,</span>
+  &quot;executionGas&quot;: &quot;0x5334&quot;,
+  &quot;stateGas&quot;: &quot;0x0&quot;,
+  &quot;value&quot;: &quot;0x0&quot;,
+  &quot;data&quot;: &quot;0xfeaade26a670c48e60564f0e13930bf39ac343dc755b13aee7ac4b4853b730530000000000000000000000000000000000000000000000000000000000000000… (5,746 bytes)&quot;
+}</pre></td><td><pre>{
+  &quot;status&quot;: &quot;0x1&quot;,
+  &quot;gasUsed&quot;: &quot;0x5334&quot;,
+  &quot;executionGasUsed&quot;: &quot;0x5334&quot;,
+  &quot;stateGasUsed&quot;: &quot;0x0&quot;,
+  &quot;logs&quot;: []
+}</pre></td><td><p class="none">No entry. The trace has no frames, only calls made inside them.</p></td></tr><tr><td class="en"><b>Frame 3</b><br>VERIFY frame on Alice's account. <code>verify()</code> checks her claim with <code>HASCLAIM</code>, then <code>APPROVE</code>: Alice sends and pays.</td><td><pre>{
+<span class="hl">  &quot;mode&quot;: &quot;0x1&quot;,</span>
+<span class="hl">  &quot;flags&quot;: &quot;0x3&quot;,</span>
+<span class="hl">  &quot;target&quot;: &quot;0xc699a1ffa6e79c35294898d3f2217578a92d3310&quot;,</span>
+  &quot;executionGas&quot;: &quot;0x7530&quot;,
+  &quot;stateGas&quot;: &quot;0x0&quot;,
+  &quot;value&quot;: &quot;0x0&quot;,
+  &quot;data&quot;: &quot;0xfc735e99&quot;
+}</pre></td><td><pre>{
+  &quot;status&quot;: &quot;0x1&quot;,
+  &quot;gasUsed&quot;: &quot;0x190&quot;,
+  &quot;executionGasUsed&quot;: &quot;0x190&quot;,
+  &quot;stateGasUsed&quot;: &quot;0x0&quot;,
+  &quot;logs&quot;: []
+}</pre></td><td><p class="none">No entry. The trace has no frames, only calls made inside them.</p></td></tr><tr><td class="en"><b>Frame 4</b><br>SENDER frame from Alice's account to Permit2. Permit2 asks the user's <code>isValidSignature</code>, which answers with <code>HASCLAIM</code>, then moves 100 A and 250 B from the user to Bob.</td><td><pre>{
+<span class="hl">  &quot;mode&quot;: &quot;0x2&quot;,</span>
+<span class="hl">  &quot;flags&quot;: &quot;0x4&quot;,</span>
+<span class="hl">  &quot;target&quot;: &quot;0x00e29d532f1c62a923ee51ee439bfc1500b1ce4d&quot;,</span>
+  &quot;executionGas&quot;: &quot;0x30d40&quot;,
+  &quot;stateGas&quot;: &quot;0x61a80&quot;,
+  &quot;value&quot;: &quot;0x0&quot;,
+  &quot;data&quot;: &quot;0xedd9444b0000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000018000000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a000000000000000000000000000000000000000000000000000000000000022000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006b1c09c100000000000000000000000000000000000000000000000000000000000000020000000000000000000000004b8a3d616d9146d9ec66a33b76d63612eabede020000000000000000000000000000000000000000000000056bc75e2d631000000000000000000000000000004bc0e900813500dc4c25ca2e994acbd915e10d3d00000000000000000000000000000000000000000000000d8d726b7177a8000000000000000000000000000000000000000000000000000000000000000000020000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac5640000000000000000000000000000000000000000000000056bc75e2d631000000000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac56400000000000000000000000000000000000000000000000d8d726b7177a800000000000000000000000000000000000000000000000000000000000000000000&quot;
+}</pre></td><td><pre>{
+  &quot;status&quot;: &quot;0x1&quot;,
+  &quot;gasUsed&quot;: &quot;0x5dfbc&quot;,
+  &quot;executionGasUsed&quot;: &quot;0x1643c&quot;,
+  &quot;stateGasUsed&quot;: &quot;0x47b80&quot;,
+  &quot;logs&quot;: [
+    {
+      &quot;address&quot;: &quot;0x4b8a3d616d9146d9ec66a33b76d63612eabede02&quot;,
+      &quot;topics&quot;: [
+        &quot;0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef&quot;,
+        &quot;0x00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+        &quot;0x0000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac564&quot;
+      ],
+      &quot;data&quot;: &quot;0x0000000000000000000000000000000000000000000000056bc75e2d63100000&quot;
+    },
+    {
+      &quot;address&quot;: &quot;0x4bc0e900813500dc4c25ca2e994acbd915e10d3d&quot;,
+      &quot;topics&quot;: [
+        &quot;0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef&quot;,
+        &quot;0x00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+        &quot;0x0000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac564&quot;
+      ],
+      &quot;data&quot;: &quot;0x00000000000000000000000000000000000000000000000d8d726b7177a80000&quot;
+    }
+  ]
+}</pre></td><td><pre>{
+  &quot;type&quot;: &quot;STATICCALL&quot;,
+  &quot;from&quot;: &quot;0x00e29d532f1c62a923ee51ee439bfc1500b1ce4d&quot;,
+  &quot;to&quot;: &quot;0x24b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+  &quot;gas&quot;: &quot;0x2a6e5&quot;,
+  &quot;gasUsed&quot;: &quot;0x25f&quot;,
+  &quot;input&quot;: &quot;0x1626ba7e5a2b118985c2e10bd384a703d727de08cfe2aa877553c4b0851b8800e964e34600000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000000&quot;,
+  &quot;output&quot;: &quot;0x1626ba7e00000000000000000000000000000000000000000000000000000000&quot;
+}</pre><pre>{
+  &quot;type&quot;: &quot;CALL&quot;,
+  &quot;from&quot;: &quot;0x00e29d532f1c62a923ee51ee439bfc1500b1ce4d&quot;,
+  &quot;to&quot;: &quot;0x4b8a3d616d9146d9ec66a33b76d63612eabede02&quot;,
+  &quot;value&quot;: &quot;0x0&quot;,
+  &quot;gas&quot;: &quot;0x295ea&quot;,
+  &quot;gasUsed&quot;: &quot;0x744c&quot;,
+  &quot;input&quot;: &quot;0x23b872dd00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a0000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac5640000000000000000000000000000000000000000000000056bc75e2d63100000&quot;,
+  &quot;output&quot;: &quot;0x0000000000000000000000000000000000000000000000000000000000000001&quot;
+}</pre><pre>{
+  &quot;type&quot;: &quot;CALL&quot;,
+  &quot;from&quot;: &quot;0x00e29d532f1c62a923ee51ee439bfc1500b1ce4d&quot;,
+  &quot;to&quot;: &quot;0x4bc0e900813500dc4c25ca2e994acbd915e10d3d&quot;,
+  &quot;value&quot;: &quot;0x0&quot;,
+  &quot;gas&quot;: &quot;0x2157e&quot;,
+  &quot;gasUsed&quot;: &quot;0x744c&quot;,
+  &quot;input&quot;: &quot;0x23b872dd00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a0000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac56400000000000000000000000000000000000000000000000d8d726b7177a80000&quot;,
+  &quot;output&quot;: &quot;0x0000000000000000000000000000000000000000000000000000000000000001&quot;
+}</pre></td></tr><tr><td class="en"><b>Frame 5</b><br>SENDER frame from Alice's account to the user's <code>transferEth</code>. It checks the user's claim with <code>HASCLAIM</code> and sends 0.01 ETH to Charles.</td><td><pre>{
+<span class="hl">  &quot;mode&quot;: &quot;0x2&quot;,</span>
+<span class="hl">  &quot;flags&quot;: &quot;0x0&quot;,</span>
+<span class="hl">  &quot;target&quot;: &quot;0x24b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,</span>
+  &quot;executionGas&quot;: &quot;0x186a0&quot;,
+  &quot;stateGas&quot;: &quot;0x61a80&quot;,
+  &quot;value&quot;: &quot;0x0&quot;,
+  &quot;data&quot;: &quot;0x87be8853000000000000000000000000a4a18f49155856ddea8d6703d8a6baee0286bb2b000000000000000000000000000000000000000000000000002386f26fc100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006b1c09c1&quot;
+}</pre></td><td><pre>{
+  &quot;status&quot;: &quot;0x1&quot;,
+  &quot;gasUsed&quot;: &quot;0x4b8c0&quot;,
+  &quot;executionGasUsed&quot;: &quot;0x6d10&quot;,
+  &quot;stateGasUsed&quot;: &quot;0x44bb0&quot;,
+  &quot;logs&quot;: [
+    {
+      &quot;address&quot;: &quot;0xfffffffffffffffffffffffffffffffffffffffe&quot;,
+      &quot;topics&quot;: [
+        &quot;0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef&quot;,
+        &quot;0x00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+        &quot;0x000000000000000000000000a4a18f49155856ddea8d6703d8a6baee0286bb2b&quot;
+      ],
+      &quot;data&quot;: &quot;0x000000000000000000000000000000000000000000000000002386f26fc10000&quot;
+    },
+    {
+      &quot;address&quot;: &quot;0x24b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+      &quot;topics&quot;: [
+        &quot;0xee9ba35fc8c325b25dc0db0cce68fd71d4f81cb07b44f3703c79a7984f9e3c58&quot;,
+        &quot;0x000000000000000000000000a4a18f49155856ddea8d6703d8a6baee0286bb2b&quot;,
+        &quot;0x000000000000000000000000c699a1ffa6e79c35294898d3f2217578a92d3310&quot;
+      ],
+      &quot;data&quot;: &quot;0x000000000000000000000000000000000000000000000000002386f26fc100000000000000000000000000000000000000000000000000000000000000000000&quot;
+    }
+  ]
+}</pre></td><td><pre>{
+  &quot;type&quot;: &quot;CALL&quot;,
+  &quot;from&quot;: &quot;0x24b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+  &quot;to&quot;: &quot;0xa4a18f49155856ddea8d6703d8a6baee0286bb2b&quot;,
+  &quot;value&quot;: &quot;0x2386f26fc10000&quot;,
+  &quot;gas&quot;: &quot;0x11dc7&quot;,
+  &quot;gasUsed&quot;: &quot;0x0&quot;,
+  &quot;input&quot;: &quot;0x&quot;
+}</pre></td></tr></tbody>
+  </table>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>Raw replies</h2>
+  <p class="src">One run on a local node from the hegota-devnet-0 client image (ethrex, chain id 9), 11 Dec 2026. Transaction <code>0xcd9f3f940e738eb8e5484f4295fee24c9d97301efb65f44eb5d9061940eed275</code>, block 30. Proof data and the logs bloom are cut; everything else is as the node returned it.</p>
+  <details><summary><code>eth_getTransactionByHash</code></summary><pre>{
+  &quot;type&quot;: &quot;0x6&quot;,
+  &quot;chainId&quot;: &quot;0x9&quot;,
+  &quot;nonce&quot;: &quot;0x1&quot;,
+  &quot;nonceKeys&quot;: [],
+  &quot;frames&quot;: [
+    {
+<span class="hl">      &quot;mode&quot;: &quot;0x3&quot;,</span>
+<span class="hl">      &quot;flags&quot;: &quot;0x0&quot;,</span>
+<span class="hl">      &quot;target&quot;: &quot;0x00000000000000000000000000000000000081a3&quot;,</span>
+      &quot;executionGas&quot;: &quot;0x5334&quot;,
+      &quot;stateGas&quot;: &quot;0x0&quot;,
+      &quot;value&quot;: &quot;0x0&quot;,
+      &quot;data&quot;: &quot;0x2c2c0e9315adae3f1ebbeec637ab5ce245d6ced616d15f7a60f32b983e8602be5a2b118985c2e10bd384a703d727de08cfe2aa877553c4b0851b8800e964e346… (5,746 bytes)&quot;
+    },
+    {
+<span class="hl">      &quot;mode&quot;: &quot;0x3&quot;,</span>
+<span class="hl">      &quot;flags&quot;: &quot;0x0&quot;,</span>
+<span class="hl">      &quot;target&quot;: &quot;0x00000000000000000000000000000000000081a3&quot;,</span>
+      &quot;executionGas&quot;: &quot;0x5334&quot;,
+      &quot;stateGas&quot;: &quot;0x0&quot;,
+      &quot;value&quot;: &quot;0x0&quot;,
+      &quot;data&quot;: &quot;0x2c2c0e9315adae3f1ebbeec637ab5ce245d6ced616d15f7a60f32b983e8602be249d55976054aaf3a72e82c2fd844284274919e3349f1c2f68e91ce07c654ed3… (5,746 bytes)&quot;
+    },
+    {
+<span class="hl">      &quot;mode&quot;: &quot;0x3&quot;,</span>
+<span class="hl">      &quot;flags&quot;: &quot;0x0&quot;,</span>
+<span class="hl">      &quot;target&quot;: &quot;0x00000000000000000000000000000000000081a3&quot;,</span>
+      &quot;executionGas&quot;: &quot;0x5334&quot;,
+      &quot;stateGas&quot;: &quot;0x0&quot;,
+      &quot;value&quot;: &quot;0x0&quot;,
+      &quot;data&quot;: &quot;0xfeaade26a670c48e60564f0e13930bf39ac343dc755b13aee7ac4b4853b730530000000000000000000000000000000000000000000000000000000000000000… (5,746 bytes)&quot;
+    },
+    {
+<span class="hl">      &quot;mode&quot;: &quot;0x1&quot;,</span>
+<span class="hl">      &quot;flags&quot;: &quot;0x3&quot;,</span>
+<span class="hl">      &quot;target&quot;: &quot;0xc699a1ffa6e79c35294898d3f2217578a92d3310&quot;,</span>
+      &quot;executionGas&quot;: &quot;0x7530&quot;,
+      &quot;stateGas&quot;: &quot;0x0&quot;,
+      &quot;value&quot;: &quot;0x0&quot;,
+      &quot;data&quot;: &quot;0xfc735e99&quot;
+    },
+    {
+<span class="hl">      &quot;mode&quot;: &quot;0x2&quot;,</span>
+<span class="hl">      &quot;flags&quot;: &quot;0x4&quot;,</span>
+<span class="hl">      &quot;target&quot;: &quot;0x00e29d532f1c62a923ee51ee439bfc1500b1ce4d&quot;,</span>
+      &quot;executionGas&quot;: &quot;0x30d40&quot;,
+      &quot;stateGas&quot;: &quot;0x61a80&quot;,
+      &quot;value&quot;: &quot;0x0&quot;,
+      &quot;data&quot;: &quot;0xedd9444b0000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000018000000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a000000000000000000000000000000000000000000000000000000000000022000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006b1c09c100000000000000000000000000000000000000000000000000000000000000020000000000000000000000004b8a3d616d9146d9ec66a33b76d63612eabede020000000000000000000000000000000000000000000000056bc75e2d631000000000000000000000000000004bc0e900813500dc4c25ca2e994acbd915e10d3d00000000000000000000000000000000000000000000000d8d726b7177a8000000000000000000000000000000000000000000000000000000000000000000020000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac5640000000000000000000000000000000000000000000000056bc75e2d631000000000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac56400000000000000000000000000000000000000000000000d8d726b7177a800000000000000000000000000000000000000000000000000000000000000000000&quot;
+    },
+    {
+<span class="hl">      &quot;mode&quot;: &quot;0x2&quot;,</span>
+<span class="hl">      &quot;flags&quot;: &quot;0x0&quot;,</span>
+<span class="hl">      &quot;target&quot;: &quot;0x24b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,</span>
+      &quot;executionGas&quot;: &quot;0x186a0&quot;,
+      &quot;stateGas&quot;: &quot;0x61a80&quot;,
+      &quot;value&quot;: &quot;0x0&quot;,
+      &quot;data&quot;: &quot;0x87be8853000000000000000000000000a4a18f49155856ddea8d6703d8a6baee0286bb2b000000000000000000000000000000000000000000000000002386f26fc100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006b1c09c1&quot;
+    }
+  ],
+  &quot;maxFee&quot;: &quot;0x7675f9da3ab00&quot;,
+  &quot;maxPriorityFeePerGas&quot;: &quot;0x3b9aca00&quot;,
+  &quot;blobVersionedHashes&quot;: [],
+  &quot;blockNumber&quot;: &quot;0x1e&quot;,
+  &quot;blockHash&quot;: &quot;0x1ed3310e7e2a0949c55315f6ffd7c5123c6c3045153ef6e47a8b7330b1d62ca5&quot;,
+  &quot;from&quot;: &quot;0xc699a1ffa6e79c35294898d3f2217578a92d3310&quot;,
+  &quot;hash&quot;: &quot;0xcd9f3f940e738eb8e5484f4295fee24c9d97301efb65f44eb5d9061940eed275&quot;,
+  &quot;transactionIndex&quot;: &quot;0x0&quot;
+}</pre></details>
+  <details><summary><code>eth_getTransactionReceipt</code></summary><pre>{
+  &quot;type&quot;: &quot;0x6&quot;,
+  &quot;status&quot;: &quot;0x1&quot;,
+  &quot;cumulativeGasUsed&quot;: &quot;0x1ab390&quot;,
+  &quot;logsBloom&quot;: &quot;0x0000000200000000… (256 bytes)&quot;,
+  &quot;logs&quot;: [
+    {
+      &quot;address&quot;: &quot;0x4b8a3d616d9146d9ec66a33b76d63612eabede02&quot;,
+      &quot;topics&quot;: [
+        &quot;0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef&quot;,
+        &quot;0x00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+        &quot;0x0000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac564&quot;
+      ],
+      &quot;data&quot;: &quot;0x0000000000000000000000000000000000000000000000056bc75e2d63100000&quot;,
+      &quot;logIndex&quot;: &quot;0x0&quot;,
+      &quot;removed&quot;: false,
+      &quot;transactionHash&quot;: &quot;0xcd9f3f940e738eb8e5484f4295fee24c9d97301efb65f44eb5d9061940eed275&quot;,
+      &quot;transactionIndex&quot;: &quot;0x0&quot;,
+      &quot;blockHash&quot;: &quot;0x1ed3310e7e2a0949c55315f6ffd7c5123c6c3045153ef6e47a8b7330b1d62ca5&quot;,
+      &quot;blockNumber&quot;: &quot;0x1e&quot;,
+      &quot;blockTimestamp&quot;: &quot;0x6b1bfbb2&quot;
+    },
+    {
+      &quot;address&quot;: &quot;0x4bc0e900813500dc4c25ca2e994acbd915e10d3d&quot;,
+      &quot;topics&quot;: [
+        &quot;0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef&quot;,
+        &quot;0x00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+        &quot;0x0000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac564&quot;
+      ],
+      &quot;data&quot;: &quot;0x00000000000000000000000000000000000000000000000d8d726b7177a80000&quot;,
+      &quot;logIndex&quot;: &quot;0x1&quot;,
+      &quot;removed&quot;: false,
+      &quot;transactionHash&quot;: &quot;0xcd9f3f940e738eb8e5484f4295fee24c9d97301efb65f44eb5d9061940eed275&quot;,
+      &quot;transactionIndex&quot;: &quot;0x0&quot;,
+      &quot;blockHash&quot;: &quot;0x1ed3310e7e2a0949c55315f6ffd7c5123c6c3045153ef6e47a8b7330b1d62ca5&quot;,
+      &quot;blockNumber&quot;: &quot;0x1e&quot;,
+      &quot;blockTimestamp&quot;: &quot;0x6b1bfbb2&quot;
+    },
+    {
+      &quot;address&quot;: &quot;0xfffffffffffffffffffffffffffffffffffffffe&quot;,
+      &quot;topics&quot;: [
+        &quot;0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef&quot;,
+        &quot;0x00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+        &quot;0x000000000000000000000000a4a18f49155856ddea8d6703d8a6baee0286bb2b&quot;
+      ],
+      &quot;data&quot;: &quot;0x000000000000000000000000000000000000000000000000002386f26fc10000&quot;,
+      &quot;logIndex&quot;: &quot;0x2&quot;,
+      &quot;removed&quot;: false,
+      &quot;transactionHash&quot;: &quot;0xcd9f3f940e738eb8e5484f4295fee24c9d97301efb65f44eb5d9061940eed275&quot;,
+      &quot;transactionIndex&quot;: &quot;0x0&quot;,
+      &quot;blockHash&quot;: &quot;0x1ed3310e7e2a0949c55315f6ffd7c5123c6c3045153ef6e47a8b7330b1d62ca5&quot;,
+      &quot;blockNumber&quot;: &quot;0x1e&quot;,
+      &quot;blockTimestamp&quot;: &quot;0x6b1bfbb2&quot;
+    },
+    {
+      &quot;address&quot;: &quot;0x24b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+      &quot;topics&quot;: [
+        &quot;0xee9ba35fc8c325b25dc0db0cce68fd71d4f81cb07b44f3703c79a7984f9e3c58&quot;,
+        &quot;0x000000000000000000000000a4a18f49155856ddea8d6703d8a6baee0286bb2b&quot;,
+        &quot;0x000000000000000000000000c699a1ffa6e79c35294898d3f2217578a92d3310&quot;
+      ],
+      &quot;data&quot;: &quot;0x000000000000000000000000000000000000000000000000002386f26fc100000000000000000000000000000000000000000000000000000000000000000000&quot;,
+      &quot;logIndex&quot;: &quot;0x3&quot;,
+      &quot;removed&quot;: false,
+      &quot;transactionHash&quot;: &quot;0xcd9f3f940e738eb8e5484f4295fee24c9d97301efb65f44eb5d9061940eed275&quot;,
+      &quot;transactionIndex&quot;: &quot;0x0&quot;,
+      &quot;blockHash&quot;: &quot;0x1ed3310e7e2a0949c55315f6ffd7c5123c6c3045153ef6e47a8b7330b1d62ca5&quot;,
+      &quot;blockNumber&quot;: &quot;0x1e&quot;,
+      &quot;blockTimestamp&quot;: &quot;0x6b1bfbb2&quot;
+    }
+  ],
+  &quot;transactionHash&quot;: &quot;0xcd9f3f940e738eb8e5484f4295fee24c9d97301efb65f44eb5d9061940eed275&quot;,
+  &quot;transactionIndex&quot;: &quot;0x0&quot;,
+  &quot;from&quot;: &quot;0xc699a1ffa6e79c35294898d3f2217578a92d3310&quot;,
+  &quot;to&quot;: null,
+  &quot;contractAddress&quot;: null,
+  &quot;gasUsed&quot;: &quot;0x1ab390&quot;,
+  &quot;effectiveGasPrice&quot;: &quot;0x3d0e3138&quot;,
+  &quot;blockHash&quot;: &quot;0x1ed3310e7e2a0949c55315f6ffd7c5123c6c3045153ef6e47a8b7330b1d62ca5&quot;,
+  &quot;blockNumber&quot;: &quot;0x1e&quot;,
+  &quot;payer&quot;: &quot;0xc699a1ffa6e79c35294898d3f2217578a92d3310&quot;,
+  &quot;frameReceipts&quot;: [
+    {
+      &quot;status&quot;: &quot;0x1&quot;,
+      &quot;gasUsed&quot;: &quot;0x5334&quot;,
+      &quot;executionGasUsed&quot;: &quot;0x5334&quot;,
+      &quot;stateGasUsed&quot;: &quot;0x0&quot;,
+      &quot;logs&quot;: []
+    },
+    {
+      &quot;status&quot;: &quot;0x1&quot;,
+      &quot;gasUsed&quot;: &quot;0x5334&quot;,
+      &quot;executionGasUsed&quot;: &quot;0x5334&quot;,
+      &quot;stateGasUsed&quot;: &quot;0x0&quot;,
+      &quot;logs&quot;: []
+    },
+    {
+      &quot;status&quot;: &quot;0x1&quot;,
+      &quot;gasUsed&quot;: &quot;0x5334&quot;,
+      &quot;executionGasUsed&quot;: &quot;0x5334&quot;,
+      &quot;stateGasUsed&quot;: &quot;0x0&quot;,
+      &quot;logs&quot;: []
+    },
+    {
+      &quot;status&quot;: &quot;0x1&quot;,
+      &quot;gasUsed&quot;: &quot;0x190&quot;,
+      &quot;executionGasUsed&quot;: &quot;0x190&quot;,
+      &quot;stateGasUsed&quot;: &quot;0x0&quot;,
+      &quot;logs&quot;: []
+    },
+    {
+      &quot;status&quot;: &quot;0x1&quot;,
+      &quot;gasUsed&quot;: &quot;0x5dfbc&quot;,
+      &quot;executionGasUsed&quot;: &quot;0x1643c&quot;,
+      &quot;stateGasUsed&quot;: &quot;0x47b80&quot;,
+      &quot;logs&quot;: [
+        {
+          &quot;address&quot;: &quot;0x4b8a3d616d9146d9ec66a33b76d63612eabede02&quot;,
+          &quot;topics&quot;: [
+            &quot;0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef&quot;,
+            &quot;0x00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+            &quot;0x0000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac564&quot;
+          ],
+          &quot;data&quot;: &quot;0x0000000000000000000000000000000000000000000000056bc75e2d63100000&quot;,
+          &quot;logIndex&quot;: &quot;0x0&quot;,
+          &quot;removed&quot;: false,
+          &quot;transactionHash&quot;: &quot;0xcd9f3f940e738eb8e5484f4295fee24c9d97301efb65f44eb5d9061940eed275&quot;,
+          &quot;transactionIndex&quot;: &quot;0x0&quot;,
+          &quot;blockHash&quot;: &quot;0x1ed3310e7e2a0949c55315f6ffd7c5123c6c3045153ef6e47a8b7330b1d62ca5&quot;,
+          &quot;blockNumber&quot;: &quot;0x1e&quot;,
+          &quot;blockTimestamp&quot;: &quot;0x6b1bfbb2&quot;
+        },
+        {
+          &quot;address&quot;: &quot;0x4bc0e900813500dc4c25ca2e994acbd915e10d3d&quot;,
+          &quot;topics&quot;: [
+            &quot;0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef&quot;,
+            &quot;0x00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+            &quot;0x0000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac564&quot;
+          ],
+          &quot;data&quot;: &quot;0x00000000000000000000000000000000000000000000000d8d726b7177a80000&quot;,
+          &quot;logIndex&quot;: &quot;0x1&quot;,
+          &quot;removed&quot;: false,
+          &quot;transactionHash&quot;: &quot;0xcd9f3f940e738eb8e5484f4295fee24c9d97301efb65f44eb5d9061940eed275&quot;,
+          &quot;transactionIndex&quot;: &quot;0x0&quot;,
+          &quot;blockHash&quot;: &quot;0x1ed3310e7e2a0949c55315f6ffd7c5123c6c3045153ef6e47a8b7330b1d62ca5&quot;,
+          &quot;blockNumber&quot;: &quot;0x1e&quot;,
+          &quot;blockTimestamp&quot;: &quot;0x6b1bfbb2&quot;
+        }
+      ]
+    },
+    {
+      &quot;status&quot;: &quot;0x1&quot;,
+      &quot;gasUsed&quot;: &quot;0x4b8c0&quot;,
+      &quot;executionGasUsed&quot;: &quot;0x6d10&quot;,
+      &quot;stateGasUsed&quot;: &quot;0x44bb0&quot;,
+      &quot;logs&quot;: [
+        {
+          &quot;address&quot;: &quot;0xfffffffffffffffffffffffffffffffffffffffe&quot;,
+          &quot;topics&quot;: [
+            &quot;0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef&quot;,
+            &quot;0x00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+            &quot;0x000000000000000000000000a4a18f49155856ddea8d6703d8a6baee0286bb2b&quot;
+          ],
+          &quot;data&quot;: &quot;0x000000000000000000000000000000000000000000000000002386f26fc10000&quot;,
+          &quot;logIndex&quot;: &quot;0x2&quot;,
+          &quot;removed&quot;: false,
+          &quot;transactionHash&quot;: &quot;0xcd9f3f940e738eb8e5484f4295fee24c9d97301efb65f44eb5d9061940eed275&quot;,
+          &quot;transactionIndex&quot;: &quot;0x0&quot;,
+          &quot;blockHash&quot;: &quot;0x1ed3310e7e2a0949c55315f6ffd7c5123c6c3045153ef6e47a8b7330b1d62ca5&quot;,
+          &quot;blockNumber&quot;: &quot;0x1e&quot;,
+          &quot;blockTimestamp&quot;: &quot;0x6b1bfbb2&quot;
+        },
+        {
+          &quot;address&quot;: &quot;0x24b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+          &quot;topics&quot;: [
+            &quot;0xee9ba35fc8c325b25dc0db0cce68fd71d4f81cb07b44f3703c79a7984f9e3c58&quot;,
+            &quot;0x000000000000000000000000a4a18f49155856ddea8d6703d8a6baee0286bb2b&quot;,
+            &quot;0x000000000000000000000000c699a1ffa6e79c35294898d3f2217578a92d3310&quot;
+          ],
+          &quot;data&quot;: &quot;0x000000000000000000000000000000000000000000000000002386f26fc100000000000000000000000000000000000000000000000000000000000000000000&quot;,
+          &quot;logIndex&quot;: &quot;0x3&quot;,
+          &quot;removed&quot;: false,
+          &quot;transactionHash&quot;: &quot;0xcd9f3f940e738eb8e5484f4295fee24c9d97301efb65f44eb5d9061940eed275&quot;,
+          &quot;transactionIndex&quot;: &quot;0x0&quot;,
+          &quot;blockHash&quot;: &quot;0x1ed3310e7e2a0949c55315f6ffd7c5123c6c3045153ef6e47a8b7330b1d62ca5&quot;,
+          &quot;blockNumber&quot;: &quot;0x1e&quot;,
+          &quot;blockTimestamp&quot;: &quot;0x6b1bfbb2&quot;
+        }
+      ]
+    }
+  ]
+}</pre></details>
+  <details><summary><code>debug_traceTransaction</code> (callTracer)</summary><pre>{
+  &quot;type&quot;: &quot;CALL&quot;,
+  &quot;from&quot;: &quot;0xc699a1ffa6e79c35294898d3f2217578a92d3310&quot;,
+  &quot;to&quot;: &quot;0xc699a1ffa6e79c35294898d3f2217578a92d3310&quot;,
+  &quot;value&quot;: &quot;0x0&quot;,
+  &quot;gas&quot;: &quot;0x1e2160&quot;,
+  &quot;gasUsed&quot;: &quot;0x0&quot;,
+  &quot;input&quot;: &quot;0x&quot;,
+  &quot;calls&quot;: [
+    {
+      &quot;type&quot;: &quot;STATICCALL&quot;,
+      &quot;from&quot;: &quot;0x00e29d532f1c62a923ee51ee439bfc1500b1ce4d&quot;,
+      &quot;to&quot;: &quot;0x24b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+      &quot;gas&quot;: &quot;0x2a6e5&quot;,
+      &quot;gasUsed&quot;: &quot;0x25f&quot;,
+      &quot;input&quot;: &quot;0x1626ba7e5a2b118985c2e10bd384a703d727de08cfe2aa877553c4b0851b8800e964e34600000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000000&quot;,
+      &quot;output&quot;: &quot;0x1626ba7e00000000000000000000000000000000000000000000000000000000&quot;
+    },
+    {
+      &quot;type&quot;: &quot;CALL&quot;,
+      &quot;from&quot;: &quot;0x00e29d532f1c62a923ee51ee439bfc1500b1ce4d&quot;,
+      &quot;to&quot;: &quot;0x4b8a3d616d9146d9ec66a33b76d63612eabede02&quot;,
+      &quot;value&quot;: &quot;0x0&quot;,
+      &quot;gas&quot;: &quot;0x295ea&quot;,
+      &quot;gasUsed&quot;: &quot;0x744c&quot;,
+      &quot;input&quot;: &quot;0x23b872dd00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a0000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac5640000000000000000000000000000000000000000000000056bc75e2d63100000&quot;,
+      &quot;output&quot;: &quot;0x0000000000000000000000000000000000000000000000000000000000000001&quot;
+    },
+    {
+      &quot;type&quot;: &quot;CALL&quot;,
+      &quot;from&quot;: &quot;0x00e29d532f1c62a923ee51ee439bfc1500b1ce4d&quot;,
+      &quot;to&quot;: &quot;0x4bc0e900813500dc4c25ca2e994acbd915e10d3d&quot;,
+      &quot;value&quot;: &quot;0x0&quot;,
+      &quot;gas&quot;: &quot;0x2157e&quot;,
+      &quot;gasUsed&quot;: &quot;0x744c&quot;,
+      &quot;input&quot;: &quot;0x23b872dd00000000000000000000000024b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a0000000000000000000000000a6a51dd020da3f2322b1639e534d0b1366ac56400000000000000000000000000000000000000000000000d8d726b7177a80000&quot;,
+      &quot;output&quot;: &quot;0x0000000000000000000000000000000000000000000000000000000000000001&quot;
+    },
+    {
+      &quot;type&quot;: &quot;CALL&quot;,
+      &quot;from&quot;: &quot;0x24b5bff0cdd611f6e5dea6f971a8f1d4c28c7a1a&quot;,
+      &quot;to&quot;: &quot;0xa4a18f49155856ddea8d6703d8a6baee0286bb2b&quot;,
+      &quot;value&quot;: &quot;0x2386f26fc10000&quot;,
+      &quot;gas&quot;: &quot;0x11dc7&quot;,
+      &quot;gasUsed&quot;: &quot;0x0&quot;,
+      &quot;input&quot;: &quot;0x&quot;
+    }
+  ]
+}</pre></details>
+ </div>
+</section>
+</body>
+</html>
