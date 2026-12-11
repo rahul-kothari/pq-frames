@@ -1,0 +1,16 @@
+{
+  "name": "pq-frames",
+  "private": true,
+  "type": "module",
+  "description": "EIP-8141 frame transaction POCs on hegota-devnet-0: post-quantum accounts, Permit2",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "viem": "^2.57.10"
+  }
+}

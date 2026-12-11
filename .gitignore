@@ -1,0 +1,21 @@
+# Private working notes: never published
+CLAUDE.md
+plan.md
+notes/
+
+# Secrets and local config
+.env
+.env.*
+*.key
+keys/
+
+# Build output and dependencies
+node_modules/
+out/
+bin/
+solc/.work/
+
+# Local node data
+.local-node/
+tools/leansphincs/.work/
+tools/leansphincs/target/
