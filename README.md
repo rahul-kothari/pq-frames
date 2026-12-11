@@ -95,6 +95,14 @@ signatures. A claim's key is `keccak256(publicKey)`, the proof is `publicKey ‖
 `msg ‖ 0x00000000`. The current EIP text uses a 32-byte public key as the key. Only `scripts/lib/leansphincs.ts`
 knows this format; the contracts store the 32-byte claim key either way.
 
+## References
+
+- [pq.ethereum.org](https://pq.ethereum.org): Ethereum's post-quantum security site.
+- pq-chain-analysis ([site](https://ethereum.github.io/pq-chain-analysis/), [repo](https://github.com/ethereum/pq-chain-analysis)):
+  the smart contract patterns that break under post-quantum signatures, with a census of contracts that use them.
+- [Forkcast](https://forkcast.org): the Ethereum upgrade tracker. Its [Hegotá page](https://forkcast.org/upgrade/hegota/)
+  lists the EIPs in the upgrade.
+
 ## License
 
 MIT ([LICENSE](LICENSE)), except `solc/hegota.patch`: it modifies the Solidity compiler, so it is GPL-3.0 like
